@@ -534,7 +534,7 @@ class Engine:
 
     def _process(self, country, search, q, items):
         key = f"{country}|{search['name']}|{q}"
-        notify = []
+        notify, to_discord = [], []
         with self.lock:
             seeded = key in self.state.seen
             seen = self.state.seen_for(key)
@@ -602,18 +602,23 @@ class Engine:
                 self.deals.insert(0, rec)
                 del self.deals[MAX_DEALS:]
                 self.seq += 1
+                # Discordba minden akció megy magától; az első körből (már fent lévők) a legolcsóbb 5.
+                to_discord.append(rec)
                 # Az első kör (már fent lévő hirdetések) csak a listába kerül, értesítés az újakról jön.
                 if seeded and (mode == "all" or rec["best"]):
                     notify.append(rec)
-        if notify:
+        if notify or to_discord:
             self._save_deals()
             app_cfg = self.cfg.get("app", {})
             for rec in notify:
                 if app_cfg.get("windows_notify", True) and not self.focused:
                     title, body = notification_text(rec)
                     windows_toast(title, body)
-                # Discord-csatornába mindig megy, akkor is, ha az app előtérben van
-                if self.cfg.get("discord_webhook") or self.cfg.get("discord_bot_token"):
+            # Discord-csatornába mindig megy, akkor is, ha az app előtérben van
+            if self.cfg.get("discord_webhook") or self.cfg.get("discord_bot_token"):
+                fresh = [r for r in to_discord if not r.get("first_round")]
+                first = sorted((r for r in to_discord if r.get("first_round")), key=lambda r: r["total_huf"])[:5]
+                for rec in first + fresh:
                     discord_post(self.cfg.get("discord_webhook"), rec)
 
     def _best_total(self, search_name, window_sec=24 * 3600):

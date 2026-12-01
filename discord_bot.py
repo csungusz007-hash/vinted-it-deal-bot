@@ -6,7 +6,8 @@ Két módon fut:
   * a Windows-os appba beépítve (app.py indítja, ha a beállításokban van bot-token), vagy
   * önállóan Linux szerveren:  DISCORD_TOKEN=... python discord_bot.py
 
-Az akciók a #akciok csatornába mennek, és slash-parancsokkal lehet kezelni:
+Az akciók magától, témánként mennek ki (#iphone, #videokartyak, #skullcandy-fulesek,
+#nintendo-jatekok, a többi a #akciok-ba), és slash-parancsokkal lehet kezelni:
 /akciok, /allapot, /keresesek, /celar, /kereses_uj, /kereses_torol, /kereses_szunet, /start, /stop
 """
 import asyncio
@@ -67,13 +68,69 @@ def build(engine, app):
         name = topic_channel(rec.get("search"), scfg)
         return state["channels"].get(name) or state["channel"]
 
+    # Mely akciók mentek már ki (hirdetés + ár), hogy újraindításkor se küldje kétszer.
+    posted_path = os.path.join(os.path.dirname(getattr(app, "DEALS_PATH", "") or HERE), "discord_posted.json")
+    posted_lock = threading.Lock()
+    try:
+        with open(posted_path, encoding="utf-8") as f:
+            posted = list(json.load(f))
+    except Exception:
+        posted = []
+    posted_set = set(posted)
+
+    def deal_key(rec):
+        return f"{rec.get('id')}@{rec.get('total_huf')}"
+
+    def mark_posted(rec):
+        """True, ha ez az akció még nem ment ki (és most megjelöli)."""
+        k = deal_key(rec)
+        with posted_lock:
+            if k in posted_set:
+                return False
+            posted.append(k)
+            posted_set.add(k)
+            del posted[:-5000]
+            try:
+                tmp = posted_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(posted, f)
+                os.replace(tmp, posted_path)
+            except OSError:
+                pass
+            if len(posted_set) > 6000:
+                posted_set.intersection_update(posted)
+        return True
+
     def post(url, rec):
-        """A figyelő szálaiból hívódik minden új legjobb akciónál."""
+        """A figyelő szálaiból hívódik minden új akciónál: magától a témájához illő csatornába küldi."""
         ch, loop = target_channel(rec), state["loop"]
         if ch and loop and not client.is_closed():
-            asyncio.run_coroutine_threadsafe(ch.send(embed=to_embed(rec)), loop)
+            if mark_posted(rec):
+                asyncio.run_coroutine_threadsafe(ch.send(embed=to_embed(rec)), loop)
         elif url and url != "bot":
             webhook_post(url, rec)
+
+    async def backfill(per_channel=10):
+        """Induláskor a már meglévő, még ki nem küldött akciókat is beküldi, csatornánként max. 10-et."""
+        with engine.lock:
+            deals = list(engine.deals)
+        groups = {}
+        for rec in deals:  # legújabb elöl
+            if deal_key(rec) in posted_set:
+                continue
+            ch = target_channel(rec)
+            if ch is None:
+                continue
+            groups.setdefault(ch.id, (ch, []))[1].append(rec)
+        for ch, recs in groups.values():
+            for rec in recs[per_channel:]:
+                mark_posted(rec)  # a régebbieket nem árasztjuk rá a csatornára
+            for rec in reversed(recs[:per_channel]):
+                if mark_posted(rec):
+                    try:
+                        await ch.send(embed=to_embed(rec))
+                    except discord.HTTPException:
+                        pass
 
     app.discord_post = post
 
@@ -271,6 +328,7 @@ def build(engine, app):
         STATUS.update(state="ok", msg="", user=str(client.user))
         if not state["watch"]:
             state["watch"] = True
+            asyncio.create_task(backfill())
             engine.start()
             asyncio.create_task(watchdog())
             if state["channel"]:
@@ -300,6 +358,7 @@ def build(engine, app):
     async def on_guild_channel_delete(_channel):
         await setup_channels()
 
+    client.vf_backfill = backfill
     return client
 
 
