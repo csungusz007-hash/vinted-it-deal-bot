@@ -698,6 +698,157 @@
         "watch 44 mm",
         "watch 46 mm"
       ]
+    },
+    {
+      "name": "Skullcandy fülhallgató 10 000 Ft alatt",
+      "enabled": true,
+      "queries": {
+        "all": [
+          "skullcandy"
+        ]
+      },
+      "target_price_huf": 10000,
+      "min_price_huf": 2000,
+      "must_contain": [
+        "skullcandy"
+      ],
+      "exclude_words": [
+        "tok",
+        "etui",
+        "husa",
+        "husă",
+        "case",
+        "kábel",
+        "kabel",
+        "cablu",
+        "töltő",
+        "ładowarka",
+        "incarcator",
+        "încărcător",
+        "charger",
+        "fülpárna",
+        "párna",
+        "poduszki",
+        "nauszniki zamienne",
+        "pernute",
+        "ear pads",
+        "earpads",
+        "szivacs"
+      ]
+    },
+    {
+      "name": "Videókártya 30 000 Ft alatt",
+      "enabled": true,
+      "queries": {
+        "hu": [
+          "videókártya",
+          "gtx",
+          "rx 580"
+        ],
+        "pl": [
+          "karta graficzna"
+        ],
+        "ro": [
+          "placa video"
+        ]
+      },
+      "target_price_huf": 30000,
+      "min_price_huf": 8000,
+      "must_contain": [
+        "gtx",
+        "rtx",
+        "rx 4",
+        "rx 5",
+        "rx 6",
+        "rx 7",
+        "radeon",
+        "geforce",
+        "videókártya",
+        "videokartya",
+        "karta graficzna",
+        "placa video",
+        "placă video",
+        "arc a"
+      ],
+      "exclude_words": [
+        "laptop",
+        "notebook",
+        "gaming pc",
+        "számítógép",
+        "komputer",
+        "zestaw",
+        "calculator",
+        "unitate",
+        "hűtő",
+        "chłodzenie",
+        "cooler",
+        "riser",
+        "raiser",
+        "bracket",
+        "tartó",
+        "doboz",
+        "pudełko",
+        "cutie",
+        "box",
+        "konzol"
+      ]
+    },
+    {
+      "name": "Nintendo Switch játék 5 000 Ft alatt",
+      "enabled": true,
+      "queries": {
+        "hu": [
+          "switch játék",
+          "nintendo switch játék"
+        ],
+        "pl": [
+          "gra nintendo switch",
+          "gry switch"
+        ],
+        "ro": [
+          "joc nintendo switch",
+          "jocuri switch"
+        ]
+      },
+      "target_price_huf": 5000,
+      "min_price_huf": 1000,
+      "must_contain": [
+        "switch"
+      ],
+      "exclude_words": [
+        "tok",
+        "etui",
+        "husa",
+        "husă",
+        "case",
+        "kábel",
+        "kabel",
+        "cablu",
+        "töltő",
+        "ładowarka",
+        "incarcator",
+        "încărcător",
+        "charger",
+        "konzol",
+        "konsola",
+        "consola",
+        "joy-con",
+        "joycon",
+        "kontroller",
+        "kontroler",
+        "controller",
+        "dock",
+        "amiibo",
+        "kód",
+        "kod",
+        "code",
+        "digital",
+        "digitális",
+        "lite",
+        "oled",
+        "memóriakártya",
+        "karta pamięci"
+      ]
     }
   ]
 }

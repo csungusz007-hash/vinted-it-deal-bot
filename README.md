@@ -22,8 +22,28 @@ A telefonos app ugyanazt tudja, mint a Windows-os: a figyelés a háttérben fut
 ## Discord
 Az akciók egy Discord-csatornába is mehetnek, fotóval, árral, állapottal, piaci árral és linkkel. A csatorna beállításainál (Integrációk → Webhookok) hozz létre egy webhookot, másold ki a linkjét, és illeszd be az appban: **Beállítások → Discord-csatorna**. A „Próba értesítés” gomb küld egy mintát. Az üzenetek addig jönnek, amíg az app fut (PC-n vagy telefonon). Elég az egyik eszközön beállítani, különben minden akció kétszer jön.
 
+## Discord-bot szerveren (0-24, parancsokkal)
+A `discord_bot.py` ugyanazt a figyelőt futtatja Linux szerveren (pl. Oracle Cloud ingyenes gép), és a Discordon jelez. Telepítés a szerveren egy paranccsal (a végén bekéri a bot tokenjét):
+
+```
+bash <(curl -fsSL https://raw.githubusercontent.com/csungusz007-hash/vinted-it-deal-bot/main/server/install.sh)
+```
+
+A bot az **#akciok** csatornába küldi az akciókat, és óránként magától frissít a GitHubról. Parancsok:
+
+| Parancs | Mit csinál |
+|---|---|
+| `/akciok` | A legfrissebb akciók (szűrhető keresésre) |
+| `/allapot` | Fut-e, és hogy állnak az országok |
+| `/keresesek` | A keresések célárakkal |
+| `/celar` | Egy keresés célárának átírása |
+| `/kereses_uj`, `/kereses_torol`, `/kereses_szunet` | Keresés felvétele, törlése, szüneteltetése |
+| `/start`, `/stop` | Figyelés indítása, leállítása |
+
+A módosító parancsokat csak a szerver kezelői látják. Napló a szerveren: `journalctl -u vinted-bot -f`.
+
 ## Akció-csomagok (célárak)
-Az alapbeállításban 30 kész keresés van, mindegyiknek célára: ha egy hirdetés a Vinted-díjjal együtt ennél olcsóbb és legalább „Jó” állapotú, akció. Például:
+Az alapbeállításban 33 kész keresés van, mindegyiknek célára: ha egy hirdetés a Vinted-díjjal együtt ennél olcsóbb és legalább „Jó” állapotú, akció. Például:
 
 | Csomag | Célár |
 |---|---|
@@ -41,6 +61,9 @@ Az alapbeállításban 30 kész keresés van, mindegyiknek célára: ha egy hird
 | Bármilyen iPhone, legalább „Nagyon jó” állapotban | 30 000 Ft |
 | 16GB RAM (DDR4 vagy DDR5, 1×16 vagy 2×8) | 30 000 Ft |
 | Samsung Galaxy Watch 4-től felfelé (5, 6, 7, 8, FE, Ultra), legalább „Nagyon jó” | 25 000 Ft |
+| Skullcandy fülhallgató | 10 000 Ft |
+| Bármilyen videókártya | 30 000 Ft |
+| Nintendo Switch játék | 5 000 Ft |
 
 A célárak 2026 novemberi magyar használt árakból indulnak (kb. 25–40%-kal a szokásos ár alatt). Az RTX 4070 100 000 Ft-os célára ennél szigorúbb (a tipikus használt ár 185–215 ezer Ft), ott ritkán lesz találat. A keresésekben `min_condition` is megadható (4 = legalább „Nagyon jó”, 5 = új); ez felülírja az általános állapot-beállítást. Minden célár átírható a keresés szerkesztőjében, és saját keresést is felvehetsz.
 
