@@ -24,6 +24,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHANNEL_NAME = os.environ.get("DISCORD_CHANNEL", "akciok")
 
 STATUS = {"state": "off", "msg": "", "user": None}  # a felületnek: fut-e a bot
+
+# Témánkénti csatornák: a keresés neve alapján dől el, hova megy az akció (a többi a #akciok-ba).
+# Egy keresés saját csatornát is kaphat a config.json-ban: "discord_channel": "csatorna-neve".
+TOPIC_CHANNELS = [
+    ("iphone", ("iphone",), "iPhone-akciók (pl. iPhone 30 000 Ft alatt, legalább nagyon jó állapotban)"),
+    ("videokartyak", ("videókártya", "videokartya", "rtx", "rx 6", "rx 7", "gtx", "radeon"),
+     "Videókártya-akciók (pl. bármilyen videókártya 30 000 Ft alatt)"),
+    ("skullcandy-fulesek", ("skullcandy",), "Skullcandy fülhallgatók 10 000 Ft alatt"),
+    ("nintendo-jatekok", ("nintendo", "switch"), "Nintendo Switch játékok 5 000 Ft alatt"),
+]
+
+
+def topic_channel(search_name, search_cfg=None):
+    """Melyik csatornába menjen egy keresés akciója (None = az alap #akciok)."""
+    if search_cfg and search_cfg.get("discord_channel"):
+        return str(search_cfg["discord_channel"]).strip().lstrip("#").lower()
+    n = (search_name or "").lower()
+    for name, words, _ in TOPIC_CHANNELS:
+        if any(w in n for w in words):
+            return name
+    return None
 _RUN = {"thread": None, "client": None, "loop": None}
 
 
@@ -32,7 +53,7 @@ def build(engine, app):
     core = app.core
     client = discord.Client(intents=discord.Intents.default())
     tree = app_commands.CommandTree(client)
-    state = {"channel": None, "loop": None, "watch": False, "alerts": {}}
+    state = {"channel": None, "channels": {}, "loop": None, "watch": False, "alerts": {}}
     # az eredeti (webhookos) küldő megmarad tartaléknak, akkor is, ha a bot újraindul
     webhook_post = getattr(app, "_webhook_post", None) or app.discord_post
     app._webhook_post = webhook_post
@@ -40,9 +61,15 @@ def build(engine, app):
     def to_embed(rec):
         return discord.Embed.from_dict(app.discord_payload(rec)["embeds"][0])
 
+    def target_channel(rec):
+        with engine.lock:
+            scfg = next((x for x in engine.cfg.get("searches", []) if x.get("name") == rec.get("search")), None)
+        name = topic_channel(rec.get("search"), scfg)
+        return state["channels"].get(name) or state["channel"]
+
     def post(url, rec):
         """A figyelő szálaiból hívódik minden új legjobb akciónál."""
-        ch, loop = state["channel"], state["loop"]
+        ch, loop = target_channel(rec), state["loop"]
         if ch and loop and not client.is_closed():
             asyncio.run_coroutine_threadsafe(ch.send(embed=to_embed(rec)), loop)
         elif url and url != "bot":
@@ -60,6 +87,23 @@ def build(engine, app):
                 if ch.permissions_for(g.me).send_messages:
                     return ch
         return None
+
+    async def setup_channels():
+        """Megkeresi a témacsatornákat; ha hiányoznak és a botnak van joga, létrehozza őket."""
+        found = {}
+        for g in client.guilds:
+            names = {ch.name: ch for ch in g.text_channels}
+            category = state["channel"].category if state["channel"] and state["channel"].guild == g else None
+            for name, _, topic in TOPIC_CHANNELS:
+                ch = names.get(name)
+                if ch is None and g.me.guild_permissions.manage_channels:
+                    try:
+                        ch = await g.create_text_channel(name, topic=topic, category=category)
+                    except discord.HTTPException:
+                        ch = None
+                if ch is not None and ch.permissions_for(g.me).send_messages and name not in found:
+                    found[name] = ch
+        state["channels"] = found
 
     async def watchdog():
         """Szól a csatornában, ha egy ország tartósan hibás (pl. a Vinted letiltja a lekérést)."""
@@ -220,6 +264,7 @@ def build(engine, app):
     async def on_ready():
         state["loop"] = asyncio.get_running_loop()
         state["channel"] = find_channel()
+        await setup_channels()
         for g in client.guilds:  # szerverenkénti szinkron: a parancsok azonnal megjelennek
             tree.copy_global_to(guild=g)
             await tree.sync(guild=g)
@@ -229,9 +274,14 @@ def build(engine, app):
             engine.start()
             asyncio.create_task(watchdog())
             if state["channel"]:
+                topics = " ".join(ch.mention for ch in state["channels"].values())
+                missing = [n for n, _, _ in TOPIC_CHANNELS if n not in state["channels"]]
                 await state["channel"].send(
                     f"🟢 A figyelő elindult: {len(searches())} keresés, HU · PL · RO. Parancsok: /akciok, /allapot, "
-                    "/keresesek, /celar, /kereses_uj, /kereses_torol, /kereses_szunet, /start, /stop")
+                    "/keresesek, /celar, /kereses_uj, /kereses_torol, /kereses_szunet, /start, /stop"
+                    + (f"\nTémacsatornák: {topics}" if topics else "")
+                    + (f"\nHiányzó csatornák (hozd létre őket, vagy adj a botnak „Csatornák kezelése” jogot): "
+                       + ", ".join("#" + n for n in missing) if missing else ""))
         print(f"Bejelentkezve: {client.user} · csatorna: {state['channel']}", flush=True)
 
     @client.event
@@ -240,6 +290,15 @@ def build(engine, app):
         await tree.sync(guild=guild)
         if not state["channel"]:
             state["channel"] = find_channel()
+        await setup_channels()
+
+    @client.event
+    async def on_guild_channel_create(_channel):
+        await setup_channels()
+
+    @client.event
+    async def on_guild_channel_delete(_channel):
+        await setup_channels()
 
     return client
 
