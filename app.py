@@ -11,6 +11,7 @@ Indítás fejlesztéshez:  python app.py
 """
 import json
 import os
+import queue as _queue
 import random
 import re
 import subprocess
@@ -137,6 +138,60 @@ def notification_text(rec):
     else:
         ref = f"Díjjal együtt {core.fmt_num(rec['total_huf'])} Ft"
     return " · ".join(parts), f"{rec['title']}\n{ref} · {rec['country'].upper()}"
+
+
+# ---------------------------------------------------------------- Discord
+_DISCORD_Q = _queue.Queue()
+_DISCORD_RE = re.compile(r"^https://(ptb\.|canary\.)?(discord|discordapp)\.com/api/webhooks/\d+/[\w-]+$")
+
+
+def discord_payload(rec):
+    """Egy akció Discord-üzenetként: cím, link, fotó, ár, állapot, piaci ár, ország."""
+    head, body = notification_text(rec)
+    title = rec.get("title_hu") or rec.get("title", "")
+    color = {"great": 0x1F9D55, "good": 0x2E7D32, "target": 0x0B7A75}.get(rec.get("rating"), 0x5C6B73)
+    fields = [{"name": "Ár", "value": rec.get("price_label") or "?", "inline": True},
+              {"name": "Díjjal", "value": f"{core.fmt_num(rec.get('total_huf') or 0)} Ft", "inline": True},
+              {"name": "Állapot", "value": rec.get("status") or "nincs megadva", "inline": True}]
+    if rec.get("median_huf"):
+        fields.append({"name": "Piaci ár", "value": f"kb. {core.fmt_num(rec['median_huf'])} Ft", "inline": True})
+    fields.append({"name": "Ország", "value": (rec.get("country") or "").upper(), "inline": True})
+    desc = title + ("\n" + body.split("\n", 1)[1] if "\n" in body else "")
+    embed = {"title": head[:250], "url": rec.get("url"), "description": desc[:1000], "color": color,
+             "fields": fields, "footer": {"text": (rec.get("search") or "")[:200]}}
+    if str(rec.get("photo") or "").startswith("https://"):
+        embed["thumbnail"] = {"url": rec["photo"]}
+    return {"username": APP_NAME, "embeds": [embed]}
+
+
+def _discord_loop():
+    while True:
+        url, data = _DISCORD_Q.get()
+        for _ in range(3):
+            req = core.urllib.request.Request(url, data=json.dumps(data).encode("utf-8"), method="POST",
+                                              headers={"Content-Type": "application/json",
+                                                       "User-Agent": "VintedFigyelo"})
+            try:
+                core.urllib.request.urlopen(req, timeout=10).close()
+                break
+            except core.urllib.error.HTTPError as e:
+                if e.code != 429:
+                    break
+                time.sleep(min(60.0, float(e.headers.get("Retry-After") or 2)))
+            except Exception:
+                break
+        time.sleep(1.2)  # a Discord tempókorlátja alatt marad
+
+
+def discord_post(url, rec):
+    """Sorba teszi az üzenetet; egy háttérszál küldi ki sorban."""
+    url = (url or "").strip()
+    if not _DISCORD_RE.match(url):
+        return
+    if not getattr(discord_post, "started", False):
+        discord_post.started = True
+        threading.Thread(target=_discord_loop, daemon=True).start()
+    _DISCORD_Q.put((url, discord_payload(rec)))
 
 
 # ---------------------------------------------------------------- Windows-értesítés
@@ -557,6 +612,9 @@ class Engine:
                 if app_cfg.get("windows_notify", True) and not self.focused:
                     title, body = notification_text(rec)
                     windows_toast(title, body)
+                # Discord-csatornába mindig megy, akkor is, ha az app előtérben van
+                if self.cfg.get("discord_webhook"):
+                    discord_post(self.cfg["discord_webhook"], rec)
 
     def _best_total(self, search_name, window_sec=24 * 3600):
         """A keresés eddigi legolcsóbb akciója (teljes ár, Ft) az elmúlt 24 órából."""
@@ -739,6 +797,12 @@ class Api:
 
     def test_notification(self):
         windows_toast("Próba értesítés", "Így fog kinézni, ha akciót talál a figyelő.")
+        if self._e.cfg.get("discord_webhook"):  # a próba a Discord-csatornába is megy
+            discord_post(self._e.cfg["discord_webhook"], {
+                "id": "proba", "title": "Próba értesítés: így fog kinézni egy akció",
+                "search": "RTX 4070 100 000 Ft alatt", "price_label": "89 000 Ft", "status": "Nagyon jó",
+                "target_huf": 100000, "total_huf": 95230, "rating": "target", "country": "hu",
+                "url": "https://www.vinted.hu/"})
         return True
 
 

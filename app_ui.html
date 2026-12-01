@@ -637,6 +637,8 @@ function openSettings() {
       <div class="row"><label for="sWin">Windows-értesítés új akciónál<span class="hint">Csak akkor jön, ha az app nincs előtérben</span></label><span class="switch"><input type="checkbox" id="sWin" ${a.windows_notify !== false ? "checked" : ""}><span></span></span></div>
       <div class="row"><label for="sTr">Címek magyarul<span class="hint">A lengyel és román címeket lefordítja (Google Fordító). Az eredeti cím az egérmutató alatt látszik.</span></label><span class="switch"><input type="checkbox" id="sTr" ${a.translate_titles !== false ? "checked" : ""}><span></span></span></div>
       <div class="row"><label for="sSound">Hangjelzés, ha az app előtérben van</label><span class="switch"><input type="checkbox" id="sSound" ${a.sound !== false ? "checked" : ""}><span></span></span></div>
+      <div class="row"><label for="sDisc">Discord-csatorna<span class="hint">Illeszd be a csatorna webhook-linkjét (Csatorna beállításai → Integrációk → Webhookok → Webhook URL másolása). Minden akció oda is megy fotóval, árral, linkkel. A „Próba értesítés” is odaküld egyet.</span></label>
+        <input class="input" id="sDisc" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" value="${(c.discord_webhook || "").replace(/"/g, "&quot;")}" aria-label="Discord webhook link"></div>
       <div class="row"><label for="sMode">Miről szóljon<span class="hint">„Legolcsóbb”: termékenként csak akkor jön értesítés, ha az új akció olcsóbb az elmúlt 24 óra összes akciójánál</span></label>
         <select class="input" id="sMode" style="width:auto"><option value="best" ${a.notify_mode !== "all" ? "selected" : ""}>Csak a legolcsóbbról</option><option value="all" ${a.notify_mode === "all" ? "selected" : ""}>Minden akcióról</option></select></div>
       <div class="row"><label for="sCond">Minimális állapot<span class="hint">Ennél rosszabb állapotú hirdetés nem számít akciónak</span></label>
@@ -665,7 +667,7 @@ function openSettings() {
   $("#sClear").onclick = async () => { if (confirm("Biztosan üríted az akciólistát? Ez nem vonható vissza.")) { await api.clear_deals(); closePanel(); toast("Akciólista ürítve"); lastSig = ""; tick(); } };
   s.querySelectorAll("[data-unblock]").forEach(b => b.onclick = () => { c.blocked_sellers = blocked.filter(x => x !== b.dataset.unblock); b.closest(".row").remove(); });
   $("#sSave").onclick = async () => {
-    c.deal_threshold = +$("#sThr").value; c.poll_interval_sec = +$("#sPoll").value; c.request_gap_sec = +$("#sGap").value;
+    c.deal_threshold = +$("#sThr").value; c.poll_interval_sec = +$("#sPoll").value; c.request_gap_sec = +$("#sGap").value; c.discord_webhook = ($("#sDisc").value || "").trim();
     c.app = { ...a, windows_notify: $("#sWin").checked, sound: $("#sSound").checked, translate_titles: $("#sTr").checked, notify_mode: $("#sMode").value, min_condition: +$("#sCond").value };
     delete c.app.only_great;
     await api.save_config(c); closePanel(); toast("Beállítások mentve");

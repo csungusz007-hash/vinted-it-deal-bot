@@ -102,11 +102,14 @@ class MainActivity : Activity() {
                     "clear_deals" -> { Engine.clearDeals(); "true" }
                     "set_focus" -> { Engine.focused = args.optBoolean(0, true); "true" }
                     "test_notification" -> {
-                        Notifier.deal(this@MainActivity, JSONObject()
+                        val probe = JSONObject()
                             .put("id", "proba").put("title", "Próba értesítés: így fog kinézni egy akció")
                             .put("search", "RTX 4070 100 000 Ft alatt").put("price_label", "89 000 Ft")
                             .put("status", "Nagyon jó").put("target_huf", 100000).put("total_huf", 95230)
-                            .put("country", "hu").put("url", "https://www.vinted.hu/"))
+                            .put("rating", "target").put("country", "hu").put("url", "https://www.vinted.hu/")
+                        Notifier.deal(this@MainActivity, probe)
+                        // ha van Discord-webhook, a próba oda is megy
+                        JSONObject(Engine.configJson()).optString("discord_webhook").trim().let { if (it.isNotEmpty()) Discord.post(it, probe) }
                         "true"
                     }
                     else -> "null"

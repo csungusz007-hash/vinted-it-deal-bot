@@ -676,6 +676,9 @@ object Engine {
         if (notify.isNotEmpty()) {
             saveDeals()
             if (!focused) notify.forEach { r -> notifier?.invoke(r) }
+            // Discord-csatornába mindig megy, akkor is, ha az app előtérben van
+            val hook = synchronized(lock) { cfg.optString("discord_webhook").trim() }
+            if (hook.isNotEmpty()) notify.forEach { r -> Discord.post(hook, r) }
         }
     }
 

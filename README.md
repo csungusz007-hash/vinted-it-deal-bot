@@ -19,6 +19,9 @@ A Windows a letöltött ZIP-ből kicsomagolt fájlokat letiltja. Az új verzió 
 
 A telefonos app ugyanazt tudja, mint a Windows-os: a figyelés a háttérben fut (az értesítési sávban „Figyelés fut” jelzi), új akciónál értesítést kapsz, koppintásra megnyílik a hirdetés. A vissza gomb csak háttérbe teszi az appot, a figyelést a „Figyelés szüneteltetése” gomb állítja le.
 
+## Discord
+Az akciók egy Discord-csatornába is mehetnek, fotóval, árral, állapottal, piaci árral és linkkel. A csatorna beállításainál (Integrációk → Webhookok) hozz létre egy webhookot, másold ki a linkjét, és illeszd be az appban: **Beállítások → Discord-csatorna**. A „Próba értesítés” gomb küld egy mintát. Az üzenetek addig jönnek, amíg az app fut (PC-n vagy telefonon). Elég az egyik eszközön beállítani, különben minden akció kétszer jön.
+
 ## Akció-csomagok (célárak)
 Az alapbeállításban 30 kész keresés van, mindegyiknek célára: ha egy hirdetés a Vinted-díjjal együtt ennél olcsóbb és legalább „Jó” állapotú, akció. Például:
 
