@@ -613,8 +613,8 @@ class Engine:
                     title, body = notification_text(rec)
                     windows_toast(title, body)
                 # Discord-csatornába mindig megy, akkor is, ha az app előtérben van
-                if self.cfg.get("discord_webhook"):
-                    discord_post(self.cfg["discord_webhook"], rec)
+                if self.cfg.get("discord_webhook") or self.cfg.get("discord_bot_token"):
+                    discord_post(self.cfg.get("discord_webhook"), rec)
 
     def _best_total(self, search_name, window_sec=24 * 3600):
         """A keresés eddigi legolcsóbb akciója (teljes ár, Ft) az elmúlt 24 órából."""
@@ -705,7 +705,9 @@ class Api:
         self._e = engine
 
     def snapshot(self, seq=None):
-        return self._e.snapshot(seq)
+        snap = self._e.snapshot(seq)
+        snap["discord_bot"] = bot_status()
+        return snap
 
     def refresh_rates(self):
         self._e.refresh_rates()
@@ -755,6 +757,7 @@ class Api:
             self._e.stop()
             time.sleep(0.3)
             self._e.start()
+        apply_extras(self._e)  # Discord-bot be/ki, indítás a Windows-zal
         return True
 
     def open_url(self, url):
@@ -818,6 +821,7 @@ def selftest():
     import webview  # noqa: F401  (a csomagban benne kell lennie)
     if os.name == "nt":
         import clr  # noqa: F401  (a pywebview Windows-ablaka erre épül)
+    import discord_bot  # noqa: F401  (a beépített Discord-bot)
     print("selftest OK")
 
 
@@ -834,6 +838,81 @@ def _unblock_bundle():
                 os.remove(os.path.join(d, f) + ":Zone.Identifier")
             except OSError:
                 pass
+
+
+# ---------------------------------------------------------------- Discord-bot, ébren tartás, indítás a Windows-zal
+_AWAKE = {"stop": None}
+_BOT = {"token": None}
+
+
+def _keep_awake(on):
+    """Amíg a Discord-bot fut, a Windows ne menjen alvó módba (a képernyő ettől még kikapcsolhat)."""
+    if os.name != "nt":
+        return
+    if on and not _AWAKE["stop"]:
+        ev = threading.Event()
+        _AWAKE["stop"] = ev
+
+        def hold():
+            import ctypes
+            es_continuous, es_system_required = 0x80000000, 0x00000001
+            ctypes.windll.kernel32.SetThreadExecutionState(es_continuous | es_system_required)
+            ev.wait()
+            ctypes.windll.kernel32.SetThreadExecutionState(es_continuous)
+        threading.Thread(target=hold, daemon=True).start()
+    elif not on and _AWAKE["stop"]:
+        _AWAKE["stop"].set()
+        _AWAKE["stop"] = None
+
+
+def _set_autostart(on):
+    """Indítás a Windows-zal a felhasználó saját Run-kulcsával (rendszergazda nem kell)."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+    import winreg
+    key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run",
+                         0, winreg.KEY_SET_VALUE)
+    try:
+        if on:
+            winreg.SetValueEx(key, "VintedFigyelo", 0, winreg.REG_SZ, f'"{sys.executable}"')
+        else:
+            try:
+                winreg.DeleteValue(key, "VintedFigyelo")
+            except FileNotFoundError:
+                pass
+    finally:
+        winreg.CloseKey(key)
+
+
+def bot_status():
+    m = sys.modules.get("discord_bot")
+    return dict(m.STATUS) if m else {"state": "off", "msg": "", "user": None}
+
+
+def apply_extras(engine):
+    """A beállítások szerint indítja vagy leállítja a Discord-botot, és beállítja az automatikus indítást."""
+    with engine.lock:
+        token = (engine.cfg.get("discord_bot_token") or "").strip()
+        auto = bool(engine.cfg.get("app", {}).get("autostart", False))
+    try:
+        _set_autostart(auto)
+    except Exception:
+        pass
+    if not token and "discord_bot" not in sys.modules:
+        _keep_awake(False)
+        return
+    try:
+        import discord_bot
+    except Exception as e:  # noqa: BLE001
+        print("Discord-bot nem tölthető be:", e)
+        return
+    if discord_bot.is_running() and (not token or _BOT["token"] != token):
+        discord_bot.stop_thread()
+        _BOT["token"] = None
+    if token and not discord_bot.is_running():
+        _BOT["token"] = token
+        discord_bot.start_in_thread(engine, sys.modules[__name__], token)
+    _keep_awake(bool(token))
 
 
 def main():
@@ -855,6 +934,7 @@ def main():
                           width=1320, height=860, min_size=(960, 620),
                           background_color="#F4F5F7")
     engine.start()
+    apply_extras(engine)
     try:
         webview.start(debug="--debug" in sys.argv)
     finally:

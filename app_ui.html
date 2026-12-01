@@ -639,6 +639,10 @@ function openSettings() {
       <div class="row"><label for="sSound">Hangjelzés, ha az app előtérben van</label><span class="switch"><input type="checkbox" id="sSound" ${a.sound !== false ? "checked" : ""}><span></span></span></div>
       <div class="row"><label for="sDisc">Discord-csatorna<span class="hint">Illeszd be a csatorna webhook-linkjét (Csatorna beállításai → Integrációk → Webhookok → Webhook URL másolása). Minden akció oda is megy fotóval, árral, linkkel. A „Próba értesítés” is odaküld egyet.</span></label>
         <input class="input" id="sDisc" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" value="${(c.discord_webhook || "").replace(/"/g, "&quot;")}" aria-label="Discord webhook link"></div>
+      ${window.AndroidApi ? "" : `
+      <div class="row"><label for="sBot">Discord-bot parancsokkal<span class="hint">Illeszd be a bot tokenjét (Discord Developer Portal → az alkalmazásod → Bot → Reset Token → másolás). Amíg az app fut, a bot a szervereden válaszol a parancsokra (/akciok, /celar, /kereses_uj…), és az akciókat a #akciok csatornába küldi. A gép ilyenkor nem megy alvó módba. Állapot: ${({ok: "csatlakozva", starting: "kapcsolódik…", error: "hiba", off: "kikapcsolva"})[((typeof S !== "undefined" && S && S.discord_bot) || {}).state] || "kikapcsolva"} ${(((typeof S !== "undefined" && S && S.discord_bot) || {}).msg) || ""}</span></label>
+        <input class="input" id="sBot" type="password" autocomplete="off" spellcheck="false" placeholder="Bot token" value="${(c.discord_bot_token || "").replace(/"/g, "&quot;")}" aria-label="Discord-bot token"></div>
+      <div class="row"><label for="sAuto">Indítás a Windows-zal<span class="hint">Bekapcsolás után a figyelő (és a Discord-bot) magától elindul</span></label><span class="switch"><input type="checkbox" id="sAuto" ${a.autostart ? "checked" : ""}><span></span></span></div>`}
       <div class="row"><label for="sMode">Miről szóljon<span class="hint">„Legolcsóbb”: termékenként csak akkor jön értesítés, ha az új akció olcsóbb az elmúlt 24 óra összes akciójánál</span></label>
         <select class="input" id="sMode" style="width:auto"><option value="best" ${a.notify_mode !== "all" ? "selected" : ""}>Csak a legolcsóbbról</option><option value="all" ${a.notify_mode === "all" ? "selected" : ""}>Minden akcióról</option></select></div>
       <div class="row"><label for="sCond">Minimális állapot<span class="hint">Ennél rosszabb állapotú hirdetés nem számít akciónak</span></label>
@@ -669,7 +673,7 @@ function openSettings() {
   $("#sSave").onclick = async () => {
     c.deal_threshold = +$("#sThr").value; c.poll_interval_sec = +$("#sPoll").value; c.request_gap_sec = +$("#sGap").value; c.discord_webhook = ($("#sDisc").value || "").trim();
     c.app = { ...a, windows_notify: $("#sWin").checked, sound: $("#sSound").checked, translate_titles: $("#sTr").checked, notify_mode: $("#sMode").value, min_condition: +$("#sCond").value };
-    delete c.app.only_great;
+    delete c.app.only_great; if ($("#sBot")) c.discord_bot_token = $("#sBot").value.trim(); if ($("#sAuto")) c.app.autostart = $("#sAuto").checked;
     await api.save_config(c); closePanel(); toast("Beállítások mentve");
   };
 }

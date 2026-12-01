@@ -24,11 +24,11 @@ jobs:
 
       - name: Csomagok telepítése
         run: |
-          pip install pyinstaller pywebview pillow
+          pip install pyinstaller pywebview pillow discord.py
           python make_icon.py
 
       - name: App fordítása
-        run: pyinstaller --onedir --windowed --noconfirm --name VintedFigyelo --icon app.ico --add-data "app_ui.html;." --collect-all webview app.py
+        run: pyinstaller --onedir --windowed --noconfirm --name VintedFigyelo --icon app.ico --add-data "app_ui.html;." --collect-all webview --hidden-import discord_bot --collect-submodules discord app.py
 
       - name: Önteszt a kész .exe-vel
         shell: pwsh
