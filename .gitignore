@@ -17,3 +17,6 @@ arnaplo.json
 build/
 dist/
 *.spec
+# a Discord-bot adatai (beállítások, akciók, állapot)
+data/
+__pycache__/

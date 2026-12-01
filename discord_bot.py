@@ -7,7 +7,7 @@ csak ablak helyett a Discordon jelez: az akciók a #akciok csatornába mennek, �
 slash-parancsokkal lehet kezelni (/akciok, /celar, /kereses_..., /start, /stop, /allapot).
 
 Futtatás:  DISCORD_TOKEN=... python discord_bot.py
-Az adatok (beállítások, akciók, állapot) a VF_DATA mappába kerülnek (alapból ~/vinted-data),
+Az adatok (beállítások, akciók, állapot) a VF_DATA mappába kerülnek (alapból a program melletti data mappa),
 így a program frissítése (git pull) nem írja felül őket.
 """
 import asyncio
@@ -21,7 +21,7 @@ import discord
 from discord import app_commands
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.environ.get("VF_DATA", os.path.expanduser("~/vinted-data"))
+DATA = os.path.abspath(os.path.expanduser(os.environ.get("VF_DATA", os.path.join(HERE, "data"))))
 CHANNEL_NAME = os.environ.get("DISCORD_CHANNEL", "akciok")
 os.makedirs(DATA, exist_ok=True)
 sys.path.insert(0, HERE)
